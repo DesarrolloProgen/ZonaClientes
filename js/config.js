@@ -29,3 +29,13 @@ const VALIDACION_API_URL = API_BASE_URL + "/validacion-documentos";
   permitir PUT desde el origen de este sitio.
 */
 const SUBIDA_POR_BACKEND = true;
+
+/*
+  Enlaces a los formularios en PDF para clientes del exterior (español e inglés).
+  Si alguno está vacío, el bloque de descargas no se muestra.
+  TODO: poner las URL públicas de los formularios.
+*/
+const FORMATOS_EXTERIOR = {
+  es: "",
+  en: "",
+};
