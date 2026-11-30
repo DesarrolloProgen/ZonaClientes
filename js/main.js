@@ -90,12 +90,9 @@ async function cargarCatalogo() {
     radio.id = id;
     radio.name = "requiere_cupo";
     radio.value = condicion;
-    radio.style.marginLeft = i > 0 ? "25px" : "";
     radio.addEventListener("change", condicionPagoOnchange);
     const etiqueta = document.createElement("label");
     etiqueta.htmlFor = id;
-    etiqueta.className = "col-form-label";
-    etiqueta.style.paddingLeft = "4px";
     etiqueta.textContent = condicion;
     condiciones.append(radio, etiqueta);
   });
@@ -109,9 +106,11 @@ async function cargarCatalogo() {
   document.getElementById("textoAutorizacion").textContent = texto;
 
   configurarInputsDeArchivo();
+  pintarCamposPersona();
   actualizarDocumentos();
   document.getElementById("boton").disabled = false;
   document.getElementById("botonConsulta").disabled = false;
+  refrescarExpediente();
 }
 
 /** Un token del formulario crea un solo registro: para otro registro se pide uno nuevo. */
@@ -123,37 +122,13 @@ async function renovarToken() {
 
 /* -------------------------------------  Mensajes  ------------------------------------- */
 
-function mostrarMensaje(tipo, titulo, texto, lista) {
-  const colores = { error: "#ff3c37", exito: "#6EF05F", cargando: "#4040ff" };
-  document.getElementById("headermensaje").style.background = colores[tipo];
-  document.getElementById("titulomensaje").textContent = titulo;
-  const cuerpo = document.getElementById("mensaje");
-  cuerpo.innerHTML = "";
-  if (tipo === "cargando") {
-    const img = document.createElement("img");
-    img.src = "https://acegif.com/wp-content/uploads/loading-25.gif";
-    img.alt = "Cargando";
-    img.width = 50;
-    img.height = 50;
-    cuerpo.appendChild(img);
-  }
-  const parrafo = document.createElement("span");
-  parrafo.style.paddingLeft = tipo === "cargando" ? "10px" : "";
-  parrafo.textContent = texto;
-  cuerpo.appendChild(parrafo);
-  if (lista && lista.length) {
-    const ul = document.createElement("ul");
-    lista.forEach(function (item) {
-      const li = document.createElement("li");
-      li.textContent = item;
-      ul.appendChild(li);
-    });
-    cuerpo.appendChild(ul);
-  }
+/** Aviso bajo el botón de envío (interfaz.js). tipo: cargando | exito | error | faltan. */
+function mostrarMensaje(tipo, titulo, texto, lista, campo) {
+  pintarAviso(tipo, titulo, texto, lista, campo);
 }
 
-function mostrarError(texto, lista) {
-  mostrarMensaje("error", "ERROR", texto, lista);
+function mostrarError(texto, lista, titulo, campo) {
+  mostrarMensaje("error", titulo || "Revisa esto antes de enviar", texto, lista, campo);
 }
 
 /* ------------------------------------  Envío  --------------------------------------- */
@@ -233,9 +208,10 @@ async function subirDocumento(d) {
 async function submitForm() {
   if (enviando) return;
   enviando = true;
+  document.getElementById("boton").disabled = true;
   let documentoActual = null;
   try {
-    mostrarMensaje("cargando", "Cargando", "Creando la solicitud...");
+    mostrarMensaje("cargando", "Enviando tu solicitud", "Creando la solicitud…");
     await crearBorrador();
 
     const documentos = documentosDelCaso().filter(function (d) {
@@ -243,17 +219,22 @@ async function submitForm() {
     });
     for (let i = 0; i < documentos.length; i++) {
       documentoActual = documentos[i];
-      mostrarMensaje("cargando", "Cargando", "Subiendo documentos (" + (i + 1) + " de " + documentos.length + ")...");
+      mostrarMensaje(
+        "cargando",
+        "Enviando tu solicitud",
+        "Subiendo «" + documentoActual.documento.label + "» (" + (i + 1) + " de " + documentos.length + ")…",
+      );
       await subirDocumento(documentoActual);
+      refrescarExpediente();
     }
     documentoActual = null;
 
-    mostrarMensaje("cargando", "Cargando", "Enviando la solicitud...");
+    mostrarMensaje("cargando", "Enviando tu solicitud", "Enviando la solicitud…");
     const enviado = await llamarApi("/" + envio.numero + "/enviar", { method: "POST", registro: true });
     mostrarMensaje(
       "exito",
-      "Realizado",
-      "Recibimos tu solicitud " +
+      "Recibimos tu solicitud",
+      "Tu solicitud " +
         enviado.numero +
         " (" +
         enviado.estadoEtiqueta +
@@ -264,17 +245,46 @@ async function submitForm() {
     manejarErrorEnvio(error, documentoActual);
   } finally {
     enviando = false;
+    refrescarExpediente();
   }
+}
+
+/* Campo del alta (details[].field del backend) → id del input donde se muestra el error. */
+const CAMPOS_DEL_ALTA = {
+  contactoNombre: "nombreContacto",
+  contactoTelefono: "telefonoContacto",
+  contactoCorreo: "emailContacto",
+  tipoRegistro: "t_registro",
+  tipoCliente: "t_cliente",
+  tipoSociedad: "t_sociedad",
+  tipoEmpresa: "t_empresa",
+  tamanoEmpresa: "tamano_empresa",
+  nombre: "nombreCliente",
+  tipoIdentificacion: "t_identificacion",
+  digitoVerificacion: "codigoNIT",
+  condicionPago: "condicionesPago",
+  cupoRequerido: "cupo_requerido",
+  divisionId: "division_comercial",
+  contactoComercialId: "nombreContactoProgen",
+  aceptaTratamientoDatos: "aceptaTratamientoDatos",
+};
+
+function campoDelAlta(field) {
+  if (field === "numeroIdentificacion") {
+    return document.getElementById("t_identificacion").value === "NIT" ? "numeroNIT" : "cc";
+  }
+  return CAMPOS_DEL_ALTA[field];
 }
 
 function manejarErrorEnvio(error, documentoActual) {
   console.error("Error en el envío del registro:", error);
   const detalles = error.detalles || {};
+  const titulo = "No se pudo enviar la solicitud";
 
   // El token del registro venció o el borrador ya no existe: el próximo intento crea otro.
   if (error.status === 404) envio = null;
 
-  // Documentos faltantes: el mensaje ya los nombra; se listan también aparte.
+  // Documentos faltantes: el mensaje ya los nombra; se listan también aparte y se marcan sus filas.
   if (error.status === 409 && Array.isArray(detalles.faltantes)) {
     const nombres = detalles.faltantes.map(function (id) {
       const documento = catalogo.documentos.find(function (d) {
@@ -282,18 +292,46 @@ function manejarErrorEnvio(error, documentoActual) {
       });
       return documento ? documento.label : id;
     });
-    mostrarError(error.message, nombres);
+    mostrarMensaje(
+      "faltan",
+      nombres.length === 1
+        ? "Falta 1 documento obligatorio para enviar"
+        : "Faltan " + nombres.length + " documentos obligatorios para enviar",
+      error.message,
+      nombres,
+    );
+    marcarFaltantes(detalles.faltantes);
     return;
   }
 
   // Comprobante inválido o archivo distinto al validado: ese documento debe validarse otra vez.
   if (error.status === 400 && documentoActual) {
     invalidarDocumento(documentoActual.input, error.message);
-    mostrarError("Documento «" + documentoActual.documento.label + "»: " + error.message);
+    mostrarError("Documento «" + documentoActual.documento.label + "»: " + error.message, null, titulo);
     return;
   }
 
-  mostrarError(error.message);
+  // Datos rechazados por el backend: cada detalle junto a su campo.
+  if (Array.isArray(error.detalles)) {
+    let primero = null;
+    error.detalles.forEach(function (detalle) {
+      const campo = detalle && campoDelAlta(detalle.field);
+      if (!campo) return;
+      marcarErrorCampo(campo, detalle.message);
+      primero = primero || campo;
+    });
+    mostrarError(
+      error.message,
+      error.detalles.map(function (d) {
+        return d.message;
+      }),
+      titulo,
+    );
+    if (primero) enfocarCampo(primero);
+    return;
+  }
+
+  mostrarError(error.message, null, titulo);
 }
 
 async function reiniciarFormulario() {
@@ -304,11 +342,13 @@ async function reiniciarFormulario() {
     archivoElegido(input);
   });
   envio = null;
-  ["clienteNacional", "clienteExterior", "tipo_sociedad", "cedula", "nit", "cupo"].forEach(function (id) {
+  ["clienteNacional", "clienteExterior", "cedula", "nit", "cupo"].forEach(function (id) {
     document.getElementById(id).style.display = "none";
   });
   llenarSelect(document.getElementById("nombreContactoProgen"), [], "Primero elige la división comercial");
-  tipodeSociedadOnchange(document.getElementById("t_sociedad"));
+  tipoPersona = "";
+  llenarSociedades();
+  pintarAyudaIdentificacion();
   try {
     await renovarToken();
   } catch (error) {
@@ -319,7 +359,6 @@ async function reiniciarFormulario() {
 /* -------------------------------  Consulta de estado  --------------------------------- */
 
 async function consultarEstado() {
-  const resultado = document.getElementById("resultadoConsulta");
   const datos = {
     token: tokenFormulario,
     sitioWeb: document.getElementById("sitioWeb").value,
@@ -328,20 +367,19 @@ async function consultarEstado() {
     correo: document.getElementById("consultaCorreo").value.trim(),
   };
   if (!datos.tipoIdentificacion || !datos.numeroIdentificacion || !correoValido(datos.correo)) {
-    resultado.className = "small mt-2 text-danger";
-    resultado.textContent = "Elige el tipo de identificación y escribe el número y el correo registrado.";
+    pintarErrorConsulta("Elige el tipo de identificación y escribe el número y el correo registrado.");
     return;
   }
+  pintarErrorConsulta("");
   const boton = document.getElementById("botonConsulta");
   boton.disabled = true;
   try {
     if (Date.now() - tokenFormularioEn > RENOVAR_TOKEN_MS) await renovarToken();
     const r = await llamarApi("/consulta", { method: "POST", body: datos });
-    resultado.className = "small mt-2 text-success";
-    resultado.textContent = r.mensaje;
+    pintarRespuestaConsulta(r.mensaje);
+    enfocar(document.getElementById("respuestaConsulta"));
   } catch (error) {
-    resultado.className = "small mt-2 text-danger";
-    resultado.textContent = error.message;
+    pintarErrorConsulta(error.message);
   } finally {
     boton.disabled = false;
   }

@@ -20,59 +20,70 @@ function correoValido(correo) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
 }
 
-/** El primer problema de los datos del formulario, o null si están completos. */
+/** El primer problema de los datos del formulario, { campo, mensaje }, o null si están completos. */
 function problemaEnDatos() {
   const valor = function (id) {
     return document.getElementById(id).value.trim();
   };
+  const problema = function (campo, mensaje) {
+    return { campo: campo, mensaje: mensaje };
+  };
 
-  if (!valor("nombreContacto")) return "Ingrese un nombre de contacto.";
-  if (!/^\+?[\d\s()-]{7,20}$/.test(valor("telefonoContacto"))) return "Ingrese un teléfono de contacto válido.";
-  if (!correoValido(valor("emailContacto"))) return "Ingrese un email de contacto válido.";
-  if (!valor("division_comercial")) return "Seleccione la división comercial.";
-  if (!valor("t_registro")) return "Seleccione el tipo de registro.";
-  if (!valor("t_cliente")) return "Seleccione el tipo de cliente.";
-  if (!valor("t_sociedad")) return "Debe seleccionar un tipo de sociedad.";
-  if (!valor("t_empresa")) return "Seleccione el tipo de empresa.";
-  if (!valor("tamano_empresa")) return "Seleccione el tamaño de la empresa.";
+  if (!valor("nombreContacto")) return problema("nombreContacto", "Escribe el nombre de contacto.");
+  if (!/^\+?[\d\s()-]{7,20}$/.test(valor("telefonoContacto")))
+    return problema("telefonoContacto", "Escribe un teléfono de contacto válido.");
+  if (!correoValido(valor("emailContacto"))) return problema("emailContacto", "Escribe un correo de contacto válido.");
+  if (!valor("t_registro")) return problema("t_registro", "Elige si es inscripción o actualización.");
+  if (!valor("t_cliente")) return problema("t_cliente", "Elige el tipo de cliente.");
+  if (!valor("division_comercial")) return problema("division_comercial", "Elige la división comercial.");
+  if (!valor("nombreContactoProgen")) return problema("nombreContactoProgen", "Elige tu comercial de PROGEN.");
+
+  const exterior = valor("t_cliente") === "Cliente Exterior";
+  if (!exterior && !tipoPersona) return problema("segmentoPersona", "Elige si el cliente es persona jurídica o natural.");
+  if (!valor("nombreCliente"))
+    return problema("nombreCliente", tipoPersona === "natural" ? "Escribe el nombre completo." : "Escribe la razón social.");
+  if (!valor("t_sociedad")) return problema("t_sociedad", "Elige el tipo de sociedad.");
+  if (!valor("t_empresa")) return problema("t_empresa", "Elige el tipo de empresa.");
+  if (!valor("tamano_empresa")) return problema("tamano_empresa", "Elige el tamaño de la empresa.");
 
   const tipoIdentificacion = valor("t_identificacion");
-  if (!tipoIdentificacion) return "Seleccione el tipo de identificación.";
+  if (!tipoIdentificacion) return problema("t_identificacion", "Elige el tipo de identificación.");
   if (tipoIdentificacion === "CC" && !/^\d{5,20}$/.test(valor("cc").replace(/[.\s]/g, ""))) {
-    return "Ingrese el número de cédula (sólo números).";
+    return problema("cc", "Escribe el número de cédula, sólo con números.");
   }
   if (tipoIdentificacion === "NIT") {
     const nit = valor("numeroNIT").replace(/[.\s]/g, "");
-    if (!/^\d{5,20}$/.test(nit)) return "Ingrese el NIT sin el dígito de verificación (sólo números).";
-    if (!/^\d$/.test(valor("codigoNIT"))) return "Ingrese el dígito de verificación del NIT (un solo número).";
+    if (!/^\d{5,20}$/.test(nit)) return problema("numeroNIT", "Escribe el NIT sin el dígito de verificación, sólo con números.");
+    if (!/^\d$/.test(valor("codigoNIT"))) return problema("codigoNIT", "Escribe el dígito de verificación: un solo número.");
     if (String(calcularDV(nit)) !== valor("codigoNIT")) {
-      return "El dígito de verificación no corresponde al NIT; revíselo.";
+      return problema("codigoNIT", "El dígito de verificación no corresponde al NIT. Revísalo.");
     }
   }
 
-  if (!valor("nombreCliente")) return "Ingrese el nombre del cliente.";
   const condicionPago = condicionPagoElegida();
-  if (!condicionPago) return "Seleccione la condición de pago.";
+  if (!condicionPago) return problema("condicionesPago", "Elige si vas a pagar de contado o a crédito.");
   if (condicionPago === "Crédito" && !(Number(valor("cupo_requerido").replace(/[$\s,]/g, "")) > 0)) {
-    return "Ingrese el cupo de crédito solicitado.";
+    return problema("cupo_requerido", "Escribe el cupo que necesitas.");
   }
-  if (!valor("nombreContactoProgen")) return "Debe seleccionar una persona de contacto de PROGEN.";
   if (!document.getElementById("aceptaTratamientoDatos").checked) {
-    return "Debe autorizar el tratamiento de sus datos personales.";
+    return problema("aceptaTratamientoDatos", "Autoriza el tratamiento de tus datos personales para poder enviar.");
   }
   return null;
 }
 
 function validaciones() {
   if (!catalogo) {
-    mostrarError("El formulario aún no carga. Recargue la página e intente de nuevo.");
+    mostrarError("El formulario aún no carga. Recarga la página e intenta de nuevo.");
     return false;
   }
   if (enviando) return false;
 
+  limpiarErroresCampos();
   const problema = problemaEnDatos();
   if (problema) {
-    mostrarError(problema);
+    marcarErrorCampo(problema.campo, problema.mensaje);
+    mostrarError(problema.mensaje, null, null, problema.campo);
+    enfocarCampo(problema.campo);
     return false;
   }
 
@@ -82,10 +93,19 @@ function validaciones() {
     return d.requerido && !(d.input.files && d.input.files[0]);
   });
   if (sinArchivo.length) {
-    mostrarError(
-      "Debe subir un archivo para los documentos obligatorios:",
+    mostrarMensaje(
+      "faltan",
+      sinArchivo.length === 1
+        ? "Falta 1 documento obligatorio para enviar"
+        : "Faltan " + sinArchivo.length + " documentos obligatorios para enviar",
+      "Adjúntalos en la sección Documentos:",
       sinArchivo.map(function (d) {
         return d.documento.label;
+      }),
+    );
+    marcarFaltantes(
+      sinArchivo.map(function (d) {
+        return d.documento.id;
       }),
     );
     return false;

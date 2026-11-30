@@ -9,6 +9,9 @@ const PERSONA_NATURAL = "Persona Natural";
 const NO_APLICA = "No aplica";
 const CONSORCIO = "Consorcio";
 
+/* "juridica" | "natural" | "": lo elige el segmentado "Tipo de persona" (sólo clientes nacionales). */
+let tipoPersona = "";
+
 function llenarSelect(select, opciones, textoVacio) {
   select.innerHTML = "";
   const vacia = document.createElement("option");
@@ -22,7 +25,7 @@ function llenarSelect(select, opciones, textoVacio) {
   opciones.forEach(function (opcion) {
     const o = document.createElement("option");
     o.value = typeof opcion === "string" ? opcion : opcion.id;
-    o.textContent = typeof opcion === "string" ? opcion : opcion.nombre;
+    o.textContent = typeof opcion === "string" ? etiquetaOpcion(opcion) : opcion.nombre;
     select.appendChild(o);
   });
 }
@@ -32,6 +35,7 @@ function llenarSelect(select, opciones, textoVacio) {
 function tipoindentificacionOnchange(selected) {
   document.getElementById("cedula").style.display = selected.value == "CC" ? "" : "none";
   document.getElementById("nit").style.display = selected.value == "NIT" ? "" : "none";
+  pintarAyudaIdentificacion();
   revalidarDocumentosConReferencia();
 }
 
@@ -41,15 +45,37 @@ function tipodeClienteOnchange(selected) {
   const exterior = selected.value == "Cliente Exterior";
   document.getElementById("clienteNacional").style.display = exterior ? "none" : "";
   document.getElementById("clienteExterior").style.display = exterior ? "" : "none";
-  document.getElementById("tipo_sociedad").style.display = exterior ? "none" : "";
+  llenarSociedades();
+}
 
-  // Para el exterior el tipo de sociedad es "No aplica"; para el nacional, nunca.
-  const sociedades = catalogo.tiposSociedad.filter(function (s) {
-    return exterior ? s === NO_APLICA : s !== NO_APLICA;
-  });
+/*                   SELECCIONES DEPENDIENDO DEL TIPO DE PERSONA                        */
+
+function tipoPersonaOnchange(valor) {
+  tipoPersona = valor;
+  llenarSociedades();
+}
+
+/**
+ * Tipos de sociedad según el caso:
+ * exterior → sólo "No aplica"; persona natural → sólo "Persona Natural";
+ * persona jurídica → los demás. El backend exige estas mismas reglas.
+ */
+function llenarSociedades() {
+  const exterior = document.getElementById("t_cliente").value == "Cliente Exterior";
   const sociedad = document.getElementById("t_sociedad");
+  const anterior = sociedad.value;
+  let sociedades;
+  if (exterior) sociedades = [NO_APLICA];
+  else if (tipoPersona === "natural") sociedades = [PERSONA_NATURAL];
+  else if (tipoPersona === "juridica")
+    sociedades = catalogo.tiposSociedad.filter(function (s) {
+      return s !== NO_APLICA && s !== PERSONA_NATURAL;
+    });
+  else sociedades = [];
   llenarSelect(sociedad, sociedades);
-  if (exterior) sociedad.value = NO_APLICA;
+  if (sociedades.length === 1) sociedad.value = sociedades[0];
+  else if (sociedades.indexOf(anterior) >= 0) sociedad.value = anterior;
+  pintarCamposPersona();
   tipodeSociedadOnchange(sociedad);
 }
 
@@ -147,11 +173,9 @@ function actualizarDocumentos() {
     fila.style.display = requerido || opcional ? "" : "none";
     const input = fila.querySelector('input[type="file"]');
     input.required = requerido;
-    const marca = fila.querySelector(".obligatoriedad");
-    marca.textContent = requerido ? "(Obligatorio)" : "(Opcional)";
-    marca.title = requerido ? "Obligatorio" : "Opcional";
-    marca.style.color = requerido ? "blue" : "green";
+    pintarObligatoriedad(fila, requerido);
   });
+  refrescarExpediente();
 }
 
 /** Inputs de archivo del caso actual (visibles), con su documento del catálogo. */

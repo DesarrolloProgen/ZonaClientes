@@ -60,8 +60,12 @@ aceptar el tratamiento de datos. El campo oculto `sitioWeb` es una trampa para b
 
 ## Archivos
 
-- `index.html`: el formulario y la consulta de estado.
-- `js/config.js`: URL del backend y modo de subida.
+- `index.html`: el formulario y la consulta de estado (`#consulta`), con el diseño de PROGEN.
+- `css/progen.css`: el sistema visual común con Zona Proveedores (colores, tipografía, campos, panel "Tu solicitud").
+  Se carga después de Bootstrap y lo sobrescribe.
+- `js/config.js`: URL del backend, modo de subida y enlaces a los formularios del exterior (`FORMATOS_EXTERIOR`).
+- `js/interfaz.js`: sólo presentación: selectores segmentados, panel "Tu solicitud", estado de cada documento, avisos y
+  errores junto a cada campo.
 - `js/main.js`: carga del catálogo, envío según el contrato y consulta de estado.
 - `js/onchange.js`: qué se muestra según lo elegido y qué documentos pide cada caso.
 - `js/validacionDocumentos.js`: límites de archivos y validación con IA (comprobantes).

@@ -41,10 +41,10 @@ function faltaReferencia(referencia) {
   });
 }
 
-function pintarEstado(input, mensaje, clase) {
-  const contenedor = input.closest(".documento").lastElementChild;
-  contenedor.textContent = mensaje;
-  contenedor.className = "col-md-8 small " + (clase || "");
+/** Pinta la fila según estadoArchivos (interfaz.js) y actualiza el panel y el bloqueo del envío. */
+function pintarEstado(input, mensaje) {
+  pintarEstadoDocumento(input, mensaje);
+  refrescarExpediente();
 }
 
 function archivoABase64(file) {
@@ -83,13 +83,13 @@ async function validarDocumentoConIA(input, documento, file) {
   if (faltaReferencia(referencia)) {
     estado.estado = "esperandoDatos";
     estado.motivo = "Escribe el número de identificación del cliente para verificar este documento.";
-    pintarEstado(input, estado.motivo, "text-warning");
+    pintarEstado(input, estado.motivo);
     return;
   }
 
   estado.estado = "pendiente";
   estado.motivo = null;
-  pintarEstado(input, "Verificando documento con IA...", "text-primary");
+  pintarEstado(input);
 
   try {
     const contenido = await archivoABase64(file);
@@ -115,37 +115,23 @@ async function validarDocumentoConIA(input, documento, file) {
       estado.estado = "rechazado";
       estado.motivo = resultado.motivo || "El documento no pasó la validación.";
     }
-    pintarEstado(
-      input,
-      estado.estado === "valido" ? "✔ Documento válido." : "✘ " + estado.motivo,
-      estado.estado === "valido" ? "text-success" : "text-danger",
-    );
+    pintarEstado(input, estado.motivo);
   } catch (error) {
     if (intentoValidacion[input.id] !== intento) return;
     estado.estado = "rechazado";
     estado.motivo = "No se pudo contactar el servicio de validación. Vuelve a elegir el archivo para intentarlo de nuevo.";
-    pintarEstado(input, estado.motivo, "text-danger");
+    pintarEstado(input, estado.motivo);
     console.error("Error validando documento con IA:", error);
   }
 }
 
-/** Cambia el texto de la etiqueta del archivo sin perder la marca (Obligatorio)/(Opcional). */
-function ponerEtiqueta(etiqueta, texto) {
-  const marca = etiqueta.querySelector(".obligatoriedad");
-  etiqueta.textContent = texto + " ";
-  if (marca) etiqueta.appendChild(marca);
-}
-
 function archivoElegido(input) {
   const file = input.files && input.files[0];
-  const etiqueta = input.parentElement.querySelector(".custom-file-label");
   if (!file) {
     delete estadoArchivos[input.id];
-    ponerEtiqueta(etiqueta, etiqueta.dataset.original);
-    pintarEstado(input, "", "");
+    pintarEstado(input);
     return;
   }
-  ponerEtiqueta(etiqueta, file.name);
 
   const documento = documentoDeCampo(input.name);
   const anterior = estadoArchivos[input.id];
@@ -156,12 +142,12 @@ function archivoElegido(input) {
   if (motivo) {
     estadoArchivos[input.id].estado = "rechazado";
     estadoArchivos[input.id].motivo = motivo;
-    pintarEstado(input, "✘ " + motivo, "text-danger");
+    pintarEstado(input, motivo);
     return;
   }
   if (!documento.tipoValidacion) {
     estadoArchivos[input.id].estado = "listo";
-    pintarEstado(input, "", "");
+    pintarEstado(input);
     return;
   }
   validarDocumentoConIA(input, documento, file);
@@ -189,14 +175,12 @@ function invalidarDocumento(input, motivo) {
   estado.estado = "rechazado";
   estado.motivo = motivo;
   estado.comprobante = null;
-  pintarEstado(input, "✘ " + motivo + " Vuelve a elegir el archivo.", "text-danger");
+  pintarEstado(input, motivo + " Vuelve a elegir el archivo.");
 }
 
 function configurarInputsDeArchivo() {
   document.querySelectorAll('#archivos input[type="file"]').forEach(function (input) {
     const documento = documentoDeCampo(input.name);
-    const etiqueta = input.parentElement.querySelector(".custom-file-label");
-    etiqueta.dataset.original = etiqueta.firstChild.textContent.trim();
     input.accept = (
       documento && documento.tipoValidacion ? catalogo.adjuntos.tiposParaValidacion : catalogo.adjuntos.tiposPermitidos
     ).join(",");
@@ -207,6 +191,7 @@ function configurarInputsDeArchivo() {
   ["cc", "numeroNIT"].forEach(function (id) {
     document.getElementById(id).addEventListener("change", revalidarDocumentosConReferencia);
   });
+  prepararFilasDocumentos();
 }
 
 /**
