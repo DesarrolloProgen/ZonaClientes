@@ -253,8 +253,10 @@ function requisitoIA(documento) {
     case "camaraComercio":
       return "que no tenga más de 90 días de expedido.";
     case "referenciaComercial":
-    case "certificacionBancaria":
       return "que no tenga más de 90 días.";
+    case "certificacionBancaria":
+      // Al consorcio se le piden 60 días, pero la IA revisa 90: no se promete lo que no revisa.
+      return esConsorcio() ? "que se lea su fecha de expedición." : "que no tenga más de 90 días.";
     default:
       return "que sea el documento que pedimos y se lea bien.";
   }
@@ -266,43 +268,65 @@ function prepararFilasDocumentos() {
   document.getElementById("ayudaFormatos").textContent =
     "Hasta " + mb + " MB cada uno: PDF, imagen, Word o Excel. Los que revisamos al momento solo aceptan PDF o imagen.";
 
-  document.querySelectorAll("#archivos .documento").forEach(function (fila) {
-    const input = fila.querySelector('input[type="file"]');
-    const documento = documentoDeCampo(fila.dataset.campo);
-    if (!documento) return;
-
-    fila.querySelector(".doc-nombre").textContent = documento.label;
-
-    const formatos = elemento(
-      "p",
-      "ayuda doc-formatos",
-      (documento.tipoValidacion ? "PDF o imagen" : "PDF, imagen, Word o Excel") + ", hasta " + mb + " MB.",
-    );
-    formatos.id = "formatos-" + input.id;
-    input.parentElement.appendChild(formatos);
-
-    const resultado = elemento("div", "doc-resultado");
-    resultado.hidden = true;
-    input.parentElement.after(resultado);
-
-    const describe = [formatos.id, fila.lastElementChild.id];
-    if (documento.tipoValidacion) {
-      const ia = elemento("p", "ayuda doc-ia");
-      ia.id = "ia-" + input.id;
-      ia.innerHTML = icono("escudo", 16);
-      ia.appendChild(elemento("span"));
-      fila.querySelector(".doc-info").appendChild(ia);
-      describe.unshift(ia.id);
-    }
-    input.setAttribute("aria-describedby", describe.join(" "));
-  });
+  document.querySelectorAll("#archivos .documento").forEach(prepararFila);
   pintarRequisitosIA();
+}
+
+/** Prepara una fila de documento: también las que se agregan para otro integrante. */
+function prepararFila(fila) {
+  const mb = Math.round(catalogo.adjuntos.tamanoMaximoBytes / 1048576);
+  const input = fila.querySelector('input[type="file"]');
+  const documento = documentoDeCampo(fila.dataset.campo);
+  if (!documento) return;
+
+  fila.querySelector(".doc-nombre").textContent = documento.label;
+
+  const formatos = elemento(
+    "p",
+    "ayuda doc-formatos",
+    (documento.tipoValidacion ? "PDF o imagen" : "PDF, imagen, Word o Excel") + ", hasta " + mb + " MB.",
+  );
+  formatos.id = "formatos-" + input.id;
+  input.parentElement.appendChild(formatos);
+
+  const resultado = elemento("div", "doc-resultado");
+  resultado.hidden = true;
+  input.parentElement.after(resultado);
+
+  const describe = [formatos.id, fila.lastElementChild.id];
+  if (documento.tipoValidacion) {
+    const ia = elemento("p", "ayuda doc-ia");
+    ia.id = "ia-" + input.id;
+    ia.innerHTML = icono("escudo", 16);
+    ia.appendChild(elemento("span"));
+    fila.querySelector(".doc-info").appendChild(ia);
+    describe.unshift(ia.id);
+  }
+  input.setAttribute("aria-describedby", describe.join(" "));
 }
 
 function pintarRequisitosIA() {
   document.querySelectorAll("#archivos .doc-ia").forEach(function (ia) {
     const fila = ia.closest(".documento");
     ia.lastElementChild.textContent = "Lo revisamos al elegirlo: " + requisitoIA(documentoDeCampo(fila.dataset.campo));
+  });
+}
+
+/** Detalle de lo que se pide: el de consorcio (data-consorcio) o el general. */
+function pintarDetalleDocumento(fila, consorcio) {
+  const detalle = fila.querySelector(".doc-detalle");
+  if (detalle && detalle.dataset.consorcio) {
+    if (detalle.dataset.general === undefined) detalle.dataset.general = detalle.textContent;
+    detalle.textContent = consorcio ? detalle.dataset.consorcio : detalle.dataset.general;
+  }
+}
+
+/** Numera las filas de un documento por integrante: la primera queda con el nombre del catálogo. */
+function numerarIntegrantes(campo) {
+  const documento = documentoDeCampo(campo);
+  if (!documento) return;
+  document.querySelectorAll('#archivos .documento[data-campo="' + campo + '"]').forEach(function (fila, i) {
+    fila.querySelector(".doc-nombre").textContent = documento.label + (i ? " · integrante " + (i + 1) : "");
   });
 }
 
@@ -314,9 +338,21 @@ function pintarObligatoriedad(fila, requerido) {
   chip.classList.toggle("chip-opcional", !requerido);
 }
 
+/** Botón para dejar el documento sin archivo (validacionDocumentos.js, quitarArchivo). */
+function botonQuitarArchivo(input, documento) {
+  const quitar = elemento("button", "boton-terciario", "Quitar archivo");
+  quitar.type = "button";
+  quitar.setAttribute("aria-label", "Quitar el archivo de " + documento.label);
+  quitar.addEventListener("click", function () {
+    quitarArchivo(input);
+  });
+  return quitar;
+}
+
 /**
  * Pinta el estado de un documento según estadoArchivos: aprobado o listo en
  * lugar del input; revisando; esperando datos; o la caja roja con el motivo.
+ * Con archivo elegido, siempre se puede quitar.
  */
 function pintarEstadoDocumento(input, mensaje) {
   const fila = input.closest(".documento");
@@ -351,7 +387,7 @@ function pintarEstadoDocumento(input, mensaje) {
       input.click();
     });
     const acciones = elemento("div", "estado-acciones");
-    acciones.appendChild(cambiar);
+    acciones.append(cambiar, botonQuitarArchivo(input, documento));
     resultado.append(linea, acciones);
     resultado.hidden = false;
     archivo.hidden = true;
@@ -367,7 +403,7 @@ function pintarEstadoDocumento(input, mensaje) {
     texto.appendChild(elemento("strong", null, "Verificando con IA…"));
     texto.append(" " + nombre);
     linea.appendChild(texto);
-    debajo.appendChild(linea);
+    debajo.append(linea, botonQuitarArchivo(input, documento));
     return;
   }
 
@@ -375,7 +411,7 @@ function pintarEstadoDocumento(input, mensaje) {
     const linea = elemento("div", "estado estado-espera");
     linea.innerHTML = icono("reloj");
     linea.appendChild(elemento("span", "estado-texto", mensaje || estado.motivo));
-    debajo.appendChild(linea);
+    debajo.append(linea, botonQuitarArchivo(input, documento));
     return;
   }
 
@@ -384,7 +420,7 @@ function pintarEstadoDocumento(input, mensaje) {
     caja.setAttribute("role", "alert");
     caja.appendChild(elemento("strong", null, documento.tipoValidacion ? "No pasó la revisión." : "No podemos usar este archivo."));
     caja.append(" " + (mensaje || estado.motivo || ""));
-    debajo.appendChild(caja);
+    debajo.append(caja, botonQuitarArchivo(input, documento));
   }
 }
 

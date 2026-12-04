@@ -160,20 +160,56 @@ function seccionDocumentos() {
   return document.getElementById(exterior ? "clienteExterior" : "clienteNacional");
 }
 
+/** Cliente nacional con tipo de sociedad Consorcio. */
+function esConsorcio() {
+  return (
+    document.getElementById("t_cliente").value !== "Cliente Exterior" &&
+    document.getElementById("t_sociedad").value === CONSORCIO
+  );
+}
+
+/**
+ * Una fila adicional (data-extra) es el archivo de otro integrante del
+ * consorcio: nunca es obligatoria, basta con el de la primera fila.
+ */
+function filaRequerida(fila, caso, documento) {
+  return !!caso && !!documento && !fila.dataset.extra && caso.requeridos.indexOf(documento.id) >= 0;
+}
+
 function actualizarDocumentos() {
   const caso = casoDocumentos();
+  const consorcio = esConsorcio();
   const ayuda = document.getElementById("ayudaArchivos");
   ayuda.style.display = caso ? "none" : "";
   ayuda.textContent = "Elige el tipo de cliente, la sociedad y la condición de pago para ver los documentos que debes adjuntar.";
 
+  // Los archivos de otros integrantes sólo aplican a un consorcio.
+  if (!consorcio) quitarIntegrantesAdicionales();
+
   document.querySelectorAll("#archivos .documento").forEach(function (fila) {
     const documento = documentoDeCampo(fila.dataset.campo);
-    const requerido = !!caso && !!documento && caso.requeridos.indexOf(documento.id) >= 0;
-    const opcional = !!caso && !!documento && caso.opcionales.indexOf(documento.id) >= 0;
-    fila.style.display = requerido || opcional ? "" : "none";
+    const requerido = filaRequerida(fila, caso, documento);
+    const aplica =
+      !!caso && !!documento && (caso.requeridos.indexOf(documento.id) >= 0 || caso.opcionales.indexOf(documento.id) >= 0);
+    fila.style.display = aplica ? "" : "none";
     const input = fila.querySelector('input[type="file"]');
     input.required = requerido;
     pintarObligatoriedad(fila, requerido);
+    pintarDetalleDocumento(fila, consorcio);
+  });
+
+  // "Agregar otro integrante": sólo en consorcio, si el documento se pide y si el
+  // backend acepta varios archivos de ese documento (variosArchivos del catálogo).
+  document.querySelectorAll("#archivos .doc-agregar").forEach(function (boton) {
+    const primera = document.querySelector('#archivos .documento[data-campo="' + boton.dataset.campo + '"]');
+    const documento = documentoDeCampo(boton.dataset.campo);
+    boton.hidden = !(
+      consorcio &&
+      primera &&
+      primera.style.display !== "none" &&
+      documento &&
+      documento.variosArchivos === true
+    );
   });
   refrescarExpediente();
 }
@@ -191,7 +227,7 @@ function documentosDelCaso() {
       return {
         input: fila.querySelector('input[type="file"]'),
         documento: documento,
-        requerido: caso.requeridos.indexOf(documento.id) >= 0,
+        requerido: filaRequerida(fila, caso, documento),
       };
     });
 }

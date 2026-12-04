@@ -4,12 +4,6 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Registro de clientes PROGEN</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap"
-    />
     <!-- Bootstrap CSS (reinicio de estilos); progen.css va después y lo sobrescribe -->
     <link
       rel="stylesheet"
@@ -252,13 +246,29 @@
                         <label class="doc-nombre" for="file-FormularioNacional">Formulario de registro de clientes</label>
                         <span class="chip obligatoriedad"></span>
                       </div>
-                      <p class="ayuda doc-detalle">Debidamente firmado.</p>
+                      <p class="ayuda doc-detalle" data-consorcio="Firmado por el representante legal del consorcio.">Debidamente firmado.</p>
                     </div>
                     <div class="doc-archivo">
                       <input type="file" name="FormularioNacional" class="archivo" id="file-FormularioNacional" />
                     </div>
                   </div>
                   <div id="estado-FormularioNacional" class="doc-estado"></div>
+                </div>
+
+                <div class="doc documento" data-campo="formatosIntegrantes" data-por-integrante>
+                  <div class="doc-cabeza">
+                    <div class="doc-info">
+                      <div class="doc-titulo">
+                        <label class="doc-nombre" for="file-formatosIntegrantes">Formato de cada integrante</label>
+                        <span class="chip obligatoriedad"></span>
+                      </div>
+                      <p class="ayuda doc-detalle">Formato de PROGEN firmado por el representante legal de cada integrante.</p>
+                    </div>
+                    <div class="doc-archivo">
+                      <input type="file" name="formatosIntegrantes" class="archivo" id="file-formatosIntegrantes" />
+                    </div>
+                  </div>
+                  <div id="estado-formatosIntegrantes" class="doc-estado"></div>
                 </div>
 
                 <div class="doc documento" data-campo="copiacedula">
@@ -284,7 +294,7 @@
                         <label class="doc-nombre" for="file-copiaRut">RUT</label>
                         <span class="chip obligatoriedad"></span>
                       </div>
-                      <p class="ayuda doc-detalle">No mayor a 90 días.</p>
+                      <p class="ayuda doc-detalle" data-consorcio="Del consorcio, no mayor a 90 días.">No mayor a 90 días.</p>
                     </div>
                     <div class="doc-archivo">
                       <input type="file" name="copiaRut" class="archivo" id="file-copiaRut" />
@@ -293,14 +303,14 @@
                   <div id="estado-copiaRut" class="doc-estado"></div>
                 </div>
 
-                <div class="doc documento" data-campo="camaracomercio">
+                <div class="doc documento" data-campo="camaracomercio" data-por-integrante>
                   <div class="doc-cabeza">
                     <div class="doc-info">
                       <div class="doc-titulo">
                         <label class="doc-nombre" for="file-camaracomercio">Cámara de Comercio</label>
                         <span class="chip obligatoriedad"></span>
                       </div>
-                      <p class="ayuda doc-detalle">Certificado de existencia y representación legal, no mayor a 90 días.</p>
+                      <p class="ayuda doc-detalle" data-consorcio="Certificado de cada integrante, no mayor a 90 días.">Certificado de existencia y representación legal, no mayor a 90 días.</p>
                     </div>
                     <div class="doc-archivo">
                       <input type="file" name="camaracomercio" class="archivo" id="file-camaracomercio" />
@@ -313,9 +323,10 @@
                   <div class="doc-cabeza">
                     <div class="doc-info">
                       <div class="doc-titulo">
-                        <label class="doc-nombre" for="file-actaConsorcial">Acta consorcial</label>
+                        <label class="doc-nombre" for="file-actaConsorcial">Acuerdo consorcial</label>
                         <span class="chip obligatoriedad"></span>
                       </div>
+                      <p class="ayuda doc-detalle">Firmado por los integrantes del consorcio.</p>
                     </div>
                     <div class="doc-archivo">
                       <input type="file" name="actaConsorcial" class="archivo" id="file-actaConsorcial" />
@@ -339,14 +350,14 @@
                   <div id="estado-certificacionesBASC" class="doc-estado"></div>
                 </div>
 
-                <div class="doc documento" data-campo="estadofinan">
+                <div class="doc documento" data-campo="estadofinan" data-por-integrante>
                   <div class="doc-cabeza">
                     <div class="doc-info">
                       <div class="doc-titulo">
                         <label class="doc-nombre" for="file-estadofinan">Estados financieros</label>
                         <span class="chip obligatoriedad"></span>
                       </div>
-                      <p class="ayuda doc-detalle">Comparativos de los dos últimos años, a 31 de diciembre.</p>
+                      <p class="ayuda doc-detalle" data-consorcio="De cada integrante: comparativos de los dos últimos años, a 31 de diciembre.">Comparativos de los dos últimos años, a 31 de diciembre.</p>
                     </div>
                     <div class="doc-archivo">
                       <input type="file" name="estadofinan" class="archivo" id="file-estadofinan" />
@@ -355,14 +366,14 @@
                   <div id="estado-estadofinan" class="doc-estado"></div>
                 </div>
 
-                <div class="doc documento" data-campo="renta">
+                <div class="doc documento" data-campo="renta" data-por-integrante>
                   <div class="doc-cabeza">
                     <div class="doc-info">
                       <div class="doc-titulo">
                         <label class="doc-nombre" for="file-renta">Declaración de renta</label>
                         <span class="chip obligatoriedad"></span>
                       </div>
-                      <p class="ayuda doc-detalle">Del año anterior.</p>
+                      <p class="ayuda doc-detalle" data-consorcio="De cada integrante, del año anterior.">Del año anterior.</p>
                     </div>
                     <div class="doc-archivo">
                       <input type="file" name="renta" class="archivo" id="file-renta" />
@@ -378,7 +389,7 @@
                         <label class="doc-nombre" for="file-referenciaComercial">Referencia comercial</label>
                         <span class="chip obligatoriedad"></span>
                       </div>
-                      <p class="ayuda doc-detalle">Del año en curso.</p>
+                      <p class="ayuda doc-detalle" data-consorcio="Reciente.">Del año en curso.</p>
                     </div>
                     <div class="doc-archivo">
                       <input type="file" name="referenciaComercial" class="archivo" id="file-referenciaComercial" />
@@ -394,7 +405,7 @@
                         <label class="doc-nombre" for="file-referenciaBancaria">Referencia bancaria</label>
                         <span class="chip obligatoriedad"></span>
                       </div>
-                      <p class="ayuda doc-detalle">Del año en curso.</p>
+                      <p class="ayuda doc-detalle" data-consorcio="Certificación bancaria no mayor a 60 días.">Del año en curso.</p>
                     </div>
                     <div class="doc-archivo">
                       <input type="file" name="referenciaBancaria" class="archivo" id="file-referenciaBancaria" />
