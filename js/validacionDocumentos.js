@@ -168,6 +168,31 @@ function revalidarDocumentosConReferencia() {
   });
 }
 
+/**
+ * Deja el documento sin archivo (el cliente lo subió donde no era). Si ya
+ * había subido a la solicitud en un intento de envío anterior, también se
+ * borra allá; si eso falla, el archivo se conserva y se avisa.
+ */
+async function quitarArchivo(input) {
+  const estado = estadoArchivos[input.id];
+  if (enviando) return;
+  if (estado && estado.subido && envio) {
+    try {
+      await llamarApi("/" + envio.numero + "/adjuntos/" + estado.subido.adjuntoId, { method: "DELETE", registro: true });
+    } catch (error) {
+      // 404: el borrador ya no existe; el próximo envío crea otro sin este archivo.
+      if (error.status !== 404) {
+        mostrarError("No se pudo quitar el archivo: " + error.message);
+        return;
+      }
+    }
+  }
+  intentoValidacion[input.id] = (intentoValidacion[input.id] || 0) + 1; // descarta una revisión en curso
+  input.value = "";
+  archivoElegido(input);
+  enfocar(input);
+}
+
 /** El backend rechazó el comprobante o el archivo: hay que volver a validarlo. */
 function invalidarDocumento(input, motivo) {
   const estado = estadoArchivos[input.id];
@@ -178,20 +203,90 @@ function invalidarDocumento(input, motivo) {
   pintarEstado(input, motivo + " Vuelve a elegir el archivo.");
 }
 
-function configurarInputsDeArchivo() {
-  document.querySelectorAll('#archivos input[type="file"]').forEach(function (input) {
-    const documento = documentoDeCampo(input.name);
-    input.accept = (
-      documento && documento.tipoValidacion ? catalogo.adjuntos.tiposParaValidacion : catalogo.adjuntos.tiposPermitidos
-    ).join(",");
-    input.addEventListener("change", function () {
-      archivoElegido(this);
-    });
+function configurarInput(input) {
+  const documento = documentoDeCampo(input.name);
+  input.accept = (
+    documento && documento.tipoValidacion ? catalogo.adjuntos.tiposParaValidacion : catalogo.adjuntos.tiposPermitidos
+  ).join(",");
+  input.addEventListener("change", function () {
+    archivoElegido(this);
   });
+}
+
+function configurarInputsDeArchivo() {
+  // Copia limpia de las filas que se piden por integrante, antes de prepararlas.
+  document.querySelectorAll("#archivos .documento[data-por-integrante]").forEach(function (fila) {
+    plantillasIntegrante[fila.dataset.campo] = fila.cloneNode(true);
+    const agregar = elemento("button", "boton-terciario doc-agregar", "Agregar el de otro integrante");
+    agregar.type = "button";
+    agregar.dataset.campo = fila.dataset.campo;
+    agregar.hidden = true;
+    agregar.addEventListener("click", function () {
+      agregarIntegrante(fila.dataset.campo);
+    });
+    fila.after(agregar);
+  });
+
+  document.querySelectorAll('#archivos input[type="file"]').forEach(configurarInput);
   ["cc", "numeroNIT"].forEach(function (id) {
     document.getElementById(id).addEventListener("change", revalidarDocumentosConReferencia);
   });
   prepararFilasDocumentos();
+}
+
+/* ---------------------  Consorcio: un archivo por integrante  -------------------- */
+/*
+  Cámara de Comercio, estados financieros, renta y el formato firmado se piden
+  de cada integrante del consorcio. Cada integrante adicional es una fila más
+  (data-extra) con su propio input: se valida y se sube por separado, con la
+  misma categoría. Sólo la primera fila es obligatoria.
+*/
+const plantillasIntegrante = {};
+let siguienteIntegrante = 1;
+
+function agregarIntegrante(campo) {
+  const plantilla = plantillasIntegrante[campo];
+  const boton = document.querySelector('#archivos .doc-agregar[data-campo="' + campo + '"]');
+  if (!plantilla || !boton) return;
+
+  const n = ++siguienteIntegrante;
+  const fila = plantilla.cloneNode(true);
+  fila.dataset.extra = "1";
+  delete fila.dataset.porIntegrante;
+  const input = fila.querySelector('input[type="file"]');
+  input.id += "-" + n;
+  input.value = "";
+  fila.querySelector(".doc-nombre").htmlFor = input.id;
+  fila.lastElementChild.id += "-" + n;
+
+  const quitar = elemento("button", "boton-terciario", "Quitar");
+  quitar.type = "button";
+  quitar.addEventListener("click", function () {
+    quitarIntegrante(fila);
+    boton.focus();
+  });
+  fila.querySelector(".doc-titulo").appendChild(quitar);
+
+  boton.before(fila);
+  configurarInput(input);
+  prepararFila(fila);
+  numerarIntegrantes(campo);
+  quitar.setAttribute("aria-label", "Quitar " + fila.querySelector(".doc-nombre").textContent);
+  actualizarDocumentos();
+  input.focus();
+}
+
+function quitarIntegrante(fila) {
+  const campo = fila.dataset.campo;
+  delete estadoArchivos[fila.querySelector('input[type="file"]').id];
+  fila.remove();
+  numerarIntegrantes(campo);
+  refrescarExpediente();
+}
+
+/** Al dejar de ser consorcio (o al reiniciar) se quitan las filas de otros integrantes. */
+function quitarIntegrantesAdicionales() {
+  document.querySelectorAll("#archivos .documento[data-extra]").forEach(quitarIntegrante);
 }
 
 /**

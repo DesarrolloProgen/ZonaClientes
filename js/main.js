@@ -336,10 +336,11 @@ function manejarErrorEnvio(error, documentoActual) {
 
 async function reiniciarFormulario() {
   document.getElementById("formulario").reset();
+  quitarIntegrantesAdicionales();
   Object.keys(estadoArchivos).forEach(function (id) {
     const input = document.getElementById(id);
     delete estadoArchivos[id];
-    archivoElegido(input);
+    if (input) archivoElegido(input);
   });
   envio = null;
   ["clienteNacional", "clienteExterior", "cedula", "nit", "cupo"].forEach(function (id) {

@@ -47,7 +47,7 @@
   --exp-body: #dce1ff;
   --placeholder: #6b7486;
 
-  --font: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font: "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
 /* ----------------------------------  Base  ---------------------------------------- */
@@ -158,7 +158,7 @@ h1.titulo {
   margin: 0;
   font-size: 44px;
   line-height: 1.1;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--ink);
 }
@@ -227,7 +227,7 @@ h1.titulo {
 }
 
 .pasos-item-numero {
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .pasos-item-nombre {
@@ -302,7 +302,7 @@ legend.seccion-titulo {
   padding: 0;
   font-size: 22px;
   line-height: 1.25;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ink);
   display: flex;
   gap: 12px;
@@ -530,7 +530,7 @@ select.entrada {
   color: #fff;
   font: inherit;
   font-size: 17px;
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
   transition: background-color 120ms ease;
 }
@@ -673,6 +673,14 @@ select.entrada {
   margin: 4px 0 0;
 }
 
+/* Consorcio: botón para el archivo de otro integrante, debajo de su documento */
+.doc-agregar {
+  align-self: flex-start;
+  margin: -6px 0 6px;
+  color: var(--ink);
+  font-weight: 700;
+}
+
 .doc-ia {
   display: flex;
   gap: 6px;
@@ -791,6 +799,9 @@ select.entrada {
 }
 
 .estado-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
   margin-top: 2px;
 }
 
@@ -870,7 +881,7 @@ select.entrada {
 }
 
 .aviso-titulo {
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .aviso-error {
@@ -1013,7 +1024,7 @@ select.entrada {
 
 .respuesta-titulo {
   font-size: 24px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
 }
 
